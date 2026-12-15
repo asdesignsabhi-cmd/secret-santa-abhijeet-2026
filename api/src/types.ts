@@ -43,6 +43,8 @@ export interface EventState {
   seed: string
   /** Signs session cookies and personal invite links. */
   secret: string
+  /** The organiser's event details from the setup form (JSON), layered over santa.config.json. Empty until set up. */
+  event: string
   etag?: string
 }
 

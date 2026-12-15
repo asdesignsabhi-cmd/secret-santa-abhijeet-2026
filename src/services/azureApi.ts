@@ -35,6 +35,8 @@ export interface ConfigResponse {
   /** People can register themselves with the organiser's shared join code. */
   joinWithCode: boolean
   drawOpen: boolean
+  /** An organiser has filled in the setup form. */
+  setupDone: boolean
 }
 
 export interface MeResponse {
@@ -204,6 +206,9 @@ export interface AdminState {
   locked: boolean
   joinOpen: boolean
   joinCode: string
+  /** The event details people see (santa.config.json plus anything saved in the setup form). */
+  event: Record<string, unknown>
+  setupDone: boolean
 }
 
 export interface AdminParticipant extends ApiParticipant {
@@ -231,5 +236,5 @@ export const adminApi = {
   add: (people: AdminPerson[]) => call<{ added: string[]; skipped: { name: string; reason: string }[] }>('admin/participants', { method: 'POST', body: { people } }),
   remove: (id: string) => call<{ removed: string }>('admin/participants/remove', { method: 'POST', body: { id } }),
   unlink: (id: string) => call<{ unlinked: string }>('admin/participants/unlink', { method: 'POST', body: { id } }),
-  update: (change: { drawOpen?: boolean; joinCode?: string }) => call<AdminState>('admin/state', { method: 'POST', body: change }),
+  update: (change: { drawOpen?: boolean; joinCode?: string; event?: Record<string, unknown> }) => call<AdminState>('admin/state', { method: 'POST', body: change }),
 }

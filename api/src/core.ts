@@ -66,6 +66,7 @@ export async function ensureState(store: Store): Promise<EventState> {
       joinCode: current?.joinCode ?? '',
       seed: current?.seed || randomToken(),
       secret: current?.secret || randomToken(32),
+      event: current?.event ?? '',
       ...(current?.etag ? { etag: current.etag } : {}),
     }
     if (await store.saveState(fresh)) return (await store.getState()) ?? fresh
@@ -132,10 +133,26 @@ async function requireViewer(ctx: Context) {
 const isDrawn = (draw: Draw | null) => Boolean(draw?.drawnAt)
 
 /** Public settings for the sign-in screen and landing page; no sign-in needed. */
+/** The organiser's saved event details (from the setup form), or `{}` before setup. */
+function savedEvent(state: EventState): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(state.event || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** santa.config.json's `event`, with anything the organiser saved on the admin page on top. */
+const mergedEvent = (ctx: Context) => ({ ...ctx.settings.public.event, ...savedEvent(ctx.state) })
+
 export function getConfig(ctx: Context) {
   const { settings, state } = ctx
   return {
     ...settings.public,
+    event: mergedEvent(ctx),
+    /** Whether an organiser has been through the setup form yet. */
+    setupDone: Boolean(state.event),
     providers: settings.providers.filter((provider) => provider !== 'google' || settings.google),
     domains: settings.domains,
     selfRegistration: settings.selfRegistration,
@@ -361,7 +378,7 @@ export async function adminOverview(ctx: Context) {
   const drawnAt = new Map(draws.filter(isDrawn).map((draw) => [draw.giverId, draw.drawnAt]))
   const { state } = ctx
   return {
-    state: { drawOpen: state.drawOpen, locked: state.locked, joinOpen: joinOpen(state), joinCode: state.joinCode },
+    state: stateView(ctx),
     providers: ctx.settings.providers,
     participants: all
       .map((participant) => ({
@@ -496,10 +513,66 @@ export function generateJoinCode(): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`
 }
 
-/** Opens or closes the draw and sets the join code. Opening the draw for the first time fixes the circle. */
+const stateView = (ctx: Context) => ({
+  drawOpen: ctx.state.drawOpen,
+  locked: ctx.state.locked,
+  joinOpen: joinOpen(ctx.state),
+  joinCode: ctx.state.joinCode,
+  event: mergedEvent(ctx),
+  setupDone: Boolean(ctx.state.event),
+})
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+const CLOCK = /^\d{2}:\d{2}$/
+
+/** Validates the setup form. Blank optional fields are kept as `null` so they override santa.config.json with "to be announced". */
+export function readEventSettings(input: unknown): Record<string, unknown> {
+  const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const text = (value: unknown, max: number, label: string) => {
+    const clean = tidy(value)
+    if (clean.length > max) throw new ApiError(400, `${label} can be at most ${max} characters.`)
+    return clean || null
+  }
+  const pattern = (value: unknown, shape: RegExp, label: string) => {
+    const clean = tidy(value)
+    if (clean && !shape.test(clean)) throw new ApiError(400, `${label} isn’t a valid date or time.`)
+    return clean || null
+  }
+  const name = text(body.name, 80, 'The event name')
+  if (!name) throw new ApiError(400, 'Give your Secret Santa a name.')
+  const exchange = (body.exchange && typeof body.exchange === 'object' ? body.exchange : {}) as Record<string, unknown>
+  const budget = body.budget === null || body.budget === '' || body.budget === undefined ? null : Number(body.budget)
+  if (budget !== null && (!Number.isFinite(budget) || budget < 0 || budget > 1_000_000)) throw new ApiError(400, 'The budget needs to be a positive number.')
+  const locations = (Array.isArray(body.locations) ? body.locations : [])
+    .map((place) => tidy(place).slice(0, 60))
+    .filter(Boolean)
+    .slice(0, 20)
+  return {
+    name,
+    shortName: text(body.shortName, 40, 'The company name') ?? name,
+    tagline: text(body.tagline, 80, 'The tagline'),
+    timeZone: text(body.timeZone, 60, 'The time zone'),
+    currency: text(body.currency, 3, 'The currency')?.toUpperCase() ?? null,
+    locale: text(body.locale, 35, 'The locale'),
+    budget: budget || null,
+    drawOpens: pattern(body.drawOpens, DATE_TIME, 'When the draw opens'),
+    drawCloses: pattern(body.drawCloses, DATE_ONLY, 'The last day to draw'),
+    exchange: {
+      date: pattern(exchange.date, DATE_ONLY, 'The exchange date'),
+      time: pattern(exchange.time, CLOCK, 'The start time'),
+      endTime: pattern(exchange.endTime, CLOCK, 'The end time'),
+      venue: text(exchange.venue, 120, 'The venue'),
+      dressCode: text(exchange.dressCode, 120, 'The dress code'),
+    },
+    locations,
+  }
+}
+
+/** Opens or closes the draw, sets the join code and saves the event details. Opening the draw for the first time fixes the circle. */
 export async function adminUpdateState(ctx: Context, input: unknown) {
   const { all } = await requireAdmin(ctx)
-  const body = (input ?? {}) as { drawOpen?: unknown; joinCode?: unknown }
+  const body = (input ?? {}) as { drawOpen?: unknown; joinCode?: unknown; event?: unknown }
   const next: EventState = { ...ctx.state }
 
   if (typeof body.drawOpen === 'boolean') {
@@ -516,10 +589,11 @@ export async function adminUpdateState(ctx: Context, input: unknown) {
     if (code.length < 4 || code.length > 40) throw new ApiError(400, 'A join code needs 4–40 characters.')
     next.joinCode = code
   }
+  if (body.event !== undefined) next.event = JSON.stringify(readEventSettings(body.event))
 
   if (!(await ctx.store.saveState(next))) throw new ApiError(409, 'Someone else just changed the settings — refresh and try again.')
   ctx.state = (await ctx.store.getState()) ?? next
-  return { drawOpen: ctx.state.drawOpen, locked: ctx.state.locked, joinOpen: joinOpen(ctx.state), joinCode: ctx.state.joinCode }
+  return stateView(ctx)
 }
 
 export function createMemoryStore(seed: Participant[] = []): Store {

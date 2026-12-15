@@ -221,3 +221,34 @@ describe('organiser tools', () => {
     expect(participants[0]?.inviteLink).toMatch(/^https:\/\/santa\.example\.com\/api\/auth\/invite\?p=/)
   })
 })
+
+describe('setup form', () => {
+  it('saves the organiser’s event details over the config file and marks setup done', async () => {
+    const store = createMemoryStore(people())
+    const organiser = email('organiser@example.com')
+    const base = { ...settings, public: { event: { name: 'From the file', currency: 'GBP', exchange: { venue: 'Atrium' } } } }
+    const before = getConfig({ ...(await contextFor(store, null)), settings: base })
+    expect(before).toMatchObject({ setupDone: false, event: { name: 'From the file' } })
+
+    await adminUpdateState({ ...(await contextFor(store, organiser)), settings: base }, {
+      event: { name: '  Northwind  Santa ', shortName: '', budget: '30', exchange: { date: '2026-12-22', venue: '' }, locations: ['Oslo', ' ', 'Remote'] },
+    })
+    const after = getConfig({ ...(await contextFor(store, null)), settings: base })
+    expect(after.setupDone).toBe(true)
+    expect(after.event).toMatchObject({
+      name: 'Northwind Santa',
+      shortName: 'Northwind Santa',
+      budget: 30,
+      exchange: { date: '2026-12-22', venue: null },
+      locations: ['Oslo', 'Remote'],
+    })
+  })
+
+  it('rejects a missing name or malformed dates, and non-organisers', async () => {
+    const store = createMemoryStore(people())
+    const organiser = await contextFor(store, email('organiser@example.com'))
+    await expect(adminUpdateState(organiser, { event: { name: ' ' } })).rejects.toMatchObject({ status: 400 })
+    await expect(adminUpdateState(organiser, { event: { name: 'Santa', drawOpens: '15/12/2026' } })).rejects.toMatchObject({ status: 400 })
+    await expect(adminUpdateState(await contextFor(store, email('jane.doe@example.com')), { event: { name: 'Mine now' } })).rejects.toMatchObject({ status: 403 })
+  })
+})

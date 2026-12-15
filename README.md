@@ -28,11 +28,23 @@ Open http://localhost:5173. The local server uses an in-memory database with a f
 | any other `@example.com` person | A normal participant |
 | the **join code** form | Self-registration without an account (generate a code on the Organiser page first) |
 
-Useful switches: `DEV_DRAW_OPEN=1 npm run dev` opens the draw straight away; `DEV_EMAIL=jane.doe@example.com npm run dev` skips sign-in.
+Useful switches:
+- `DEV_EMPTY=1 npm run dev` starts like a brand-new deployment, with nobody on the list and setup not done. Sign in as the organiser to walk through the setup wizard.
+- `DEV_DRAW_OPEN=1 npm run dev` opens the draw straight away.
+- `DEV_EMAIL=jane.doe@example.com npm run dev` skips sign-in.
 
-## Make it yours: `santa.config.json`
+## Make it yours
 
-Everything about your event lives in one file. Edit it and redeploy.
+**The easy way:** deploy, then sign in as an organiser. On a fresh site you land on a 3-step **setup wizard**:
+1. **Your event:** company name, event name, draw dates, time zone, currency and budget, gift-exchange date, venue, dress code, and offices.
+2. **Add people:** upload a CSV/Excel sheet or type names in.
+3. **Invite & open:** copy the site link, create a join code, and open the draw when you're ready.
+
+Everything from step 1 can be changed later under **Your event → Edit details** on the Organiser page.
+
+### `santa.config.json`
+
+The same event details can be set in this file, which acts as the defaults. Anything saved in the wizard overrides it. Sign-in options, allowed email domains, organisers and the Azure settings can **only** be set here, so they can't be changed from the website. Edit it and redeploy.
 
 ```jsonc
 {

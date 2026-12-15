@@ -49,8 +49,10 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 const devCookie = (request: IncomingMessage) => /(?:^|;\s*)santa-dev-principal=([^;]+)/.exec(request.headers.cookie ?? '')?.[1]
 
 export async function createDevApi(root: string): Promise<{ middleware: Middleware; summary: string }> {
-  const { rows, source } = readSheet(root)
-  const { people } = rowsToPeople(rows)
+  // DEV_EMPTY=1 starts like a brand-new deployment: nobody on the list, setup not done.
+  const empty = process.env.DEV_EMPTY === '1'
+  const { rows, source } = empty ? { rows: [], source: 'nowhere (DEV_EMPTY)' } : readSheet(root)
+  const { people } = empty ? { people: [] } : rowsToPeople(rows)
   const store = createMemoryStore(
     people.map(
       (person): Participant => ({
@@ -74,6 +76,9 @@ export async function createDevApi(root: string): Promise<{ middleware: Middlewa
 
   const fixed = process.env.DEV_EMAIL?.trim().toLowerCase() || null
   const accounts = people.filter((person) => person.email).map((person) => ({ name: person.name, email: person.email as string }))
+  for (const admin of settings.admins) {
+    if (admin.includes('@') && !accounts.some((account) => account.email === admin)) accounts.unshift({ name: 'Organiser', email: admin })
+  }
 
   const middleware: Middleware = (request, response, next) => {
     const url = new URL(request.url ?? '/', 'http://dev.local')

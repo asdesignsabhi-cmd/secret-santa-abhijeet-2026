@@ -1,4 +1,4 @@
-import { Check, Copy, Link2, Lock, RefreshCw, Trash2, Unlink, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Copy, Link2, Lock, PartyPopper, RefreshCw, Settings2, Trash2, Unlink, Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { ChristmasButton } from '../ui/ChristmasButton'
@@ -8,7 +8,8 @@ import { cn } from '../../lib/cn'
 import { parseCsv, parseXlsx, rowsToPeople } from '../../lib/sheet'
 import { adminApi } from '../../services/azureApi'
 import type { AdminParticipant, AdminPerson, AdminState } from '../../services/azureApi'
-import { useExperience } from '../../state/experience'
+import { applySavedEvent, useExperience } from '../../state/experience'
+import { EventSettingsForm } from './EventSettingsForm'
 
 const field =
   'h-10 w-full rounded-xl bg-forest-950/55 px-3 font-sans text-sm text-snow ring-1 ring-inset ring-gold-500/25 placeholder:text-ivory/35 focus:outline-none focus:ring-gold-300'
@@ -358,11 +359,162 @@ function Pairings() {
   )
 }
 
+type Overview = Awaited<ReturnType<typeof adminApi.overview>>
+type Step = 1 | 2 | 3
+
+const STEPS: { step: Step; label: string }[] = [
+  { step: 1, label: 'Your event' },
+  { step: 2, label: 'Add people' },
+  { step: 3, label: 'Invite & open' },
+]
+
+function Stepper({ current }: { current: Step }) {
+  return (
+    <ol className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" aria-label="Setup steps">
+      {STEPS.map(({ step, label }) => (
+        <li
+          key={step}
+          aria-current={step === current ? 'step' : undefined}
+          className={cn(
+            'flex items-center gap-2 rounded-full px-3.5 py-1.5 font-sans text-[0.72rem] uppercase tracking-label ring-1 ring-inset',
+            step === current ? 'bg-gold-500/15 text-gold-200 ring-gold-300/60' : step < current ? 'text-gold-300/80 ring-gold-500/30' : 'text-ivory/45 ring-ivory/15',
+          )}
+        >
+          <span className="grid size-5 place-items-center rounded-full bg-forest-950/60 text-[0.68rem]">{step < current ? <Check size={11} aria-hidden="true" /> : step}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function CopySiteLink() {
+  const [copied, setCopied] = useState(false)
+  const link = `${window.location.origin}/`
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-forest-950/50 px-4 py-3 ring-1 ring-inset ring-gold-500/20">
+      <code className="min-w-0 flex-1 truncate font-mono text-sm text-gold-200">{link}</code>
+      <button
+        type="button"
+        className={smallButton}
+        onClick={async () => {
+          await navigator.clipboard.writeText(link)
+          setCopied(true)
+          window.setTimeout(() => setCopied(false), 1600)
+        }}
+      >
+        {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />} {copied ? 'Copied' : 'Copy link'}
+      </button>
+    </div>
+  )
+}
+
+/** First-run setup: event details, then people, then invitations and the draw. */
+function SetupWizard({ data, step, setStep, setData, reload }: { data: Overview; step: Step; setStep: (step: Step | null) => void; setData: (data: Overview) => void; reload: () => void }) {
+  const count = data.participants.filter((person) => !person.lateJoin).length
+  const nav = (back: Step | null, next: ReactNode) => (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {back ? (
+        <button type="button" className={smallButton} onClick={() => setStep(back)}>
+          <ArrowLeft size={12} aria-hidden="true" /> Back
+        </button>
+      ) : (
+        <span />
+      )}
+      {next}
+    </div>
+  )
+
+  return (
+    <div className="space-y-6">
+      <Stepper current={step} />
+      {step === 1 && (
+        <Section title="Tell us about your Secret Santa">
+          <p className="-mt-1 mb-6 font-sans text-[0.86rem] leading-relaxed text-ivory/65">
+            This is what everyone sees on the site. You can change any of it later from this page.
+          </p>
+          <EventSettingsForm
+            event={data.state.event}
+            firstRun={!data.state.setupDone}
+            submitLabel="Save and continue"
+            onSaved={(state) => {
+              setData({ ...data, state })
+              applySavedEvent(state.event)
+              setStep(2)
+            }}
+          />
+        </Section>
+      )}
+      {step === 2 && (
+        <>
+          <AddPeople locked={data.state.locked} onAdded={reload} />
+          <PeopleTable people={data.participants} state={data.state} invites={data.providers.includes('invite')} onChanged={reload} />
+          {nav(
+            1,
+            <ChristmasButton size="md" onClick={() => setStep(3)}>
+              {count ? `Continue with ${count} ${count === 1 ? 'person' : 'people'}` : 'Skip — people will join themselves'} <ArrowRight size={14} aria-hidden="true" />
+            </ChristmasButton>,
+          )}
+        </>
+      )}
+      {step === 3 && (
+        <>
+          <Section title="Invite everyone">
+            <p className="font-sans text-[0.86rem] leading-relaxed text-ivory/70">
+              Share the site link in an email or your team chat. People on your list just sign in; anyone else can register with the join code below
+              {data.providers.includes('invite') ? ', or use the personal invite link from the People list.' : '.'}
+            </p>
+            <CopySiteLink />
+          </Section>
+          <DrawControls state={data.state} count={count} onChange={(state) => setData({ ...data, state })} />
+          {nav(
+            2,
+            <ChristmasButton size="md" onClick={() => setStep(null)}>
+              <PartyPopper size={14} aria-hidden="true" /> Finish setup
+            </ChristmasButton>,
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function EventDetails({ data, setData }: { data: Overview; setData: (data: Overview) => void }) {
+  const [open, setOpen] = useState(false)
+  const name = typeof data.state.event.name === 'string' ? data.state.event.name : 'Secret Santa'
+  return (
+    <Section
+      title="Your event"
+      aside={
+        <button type="button" className={smallButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Settings2 size={12} aria-hidden="true" /> {open ? 'Close' : 'Edit details'}
+        </button>
+      }
+    >
+      {open ? (
+        <EventSettingsForm
+          event={data.state.event}
+          submitLabel="Save changes"
+          onSaved={(state) => {
+            setData({ ...data, state })
+            applySavedEvent(state.event)
+          }}
+        />
+      ) : (
+        <p className="font-sans text-[0.86rem] text-ivory/70">
+          <strong className="font-medium text-snow">{name}</strong> — company name, dates, budget, venue and offices.
+        </p>
+      )}
+    </Section>
+  )
+}
+
 /** The organiser's page: add people, open the draw, hand out invite links. */
 export function AdminPanel() {
   const admin = useExperience((state) => state.platform.admin)
-  const [data, setData] = useState<Awaited<ReturnType<typeof adminApi.overview>> | null>(null)
+  const [data, setData] = useState<Overview | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [step, setStep] = useState<Step | null>(null)
 
   const load = useCallback(() => {
     adminApi
@@ -370,6 +522,7 @@ export function AdminPanel() {
       .then((overview) => {
         setData(overview)
         setProblem(null)
+        if (!overview.state.setupDone) setStep((current) => current ?? 1)
       })
       .catch((error: unknown) => setProblem(errorText(error)))
   }, [])
@@ -382,10 +535,11 @@ export function AdminPanel() {
     <div className="relative min-h-full px-4 pb-16 pt-28 sm:px-8">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[rgba(7,23,18,0.88)]" />
       <header className="relative mx-auto max-w-3xl text-center">
-        <Eyebrow>Organiser</Eyebrow>
+        <Eyebrow>{step ? 'Organiser setup' : 'Organiser'}</Eyebrow>
         <h1 className="mt-5 font-serif text-[clamp(2.3rem,4.5vw,3.8rem)] font-medium leading-[0.98] text-snow">
-          Run the <em className="text-gold-foil font-normal italic">Secret Santa</em>
+          {step ? 'Set up your' : 'Run the'} <em className="text-gold-foil font-normal italic">Secret Santa</em>
         </h1>
+        {step && <p className="mt-4 font-sans text-sm text-ivory/65">Three quick steps and your office is ready to draw.</p>}
       </header>
 
       <div className="relative mx-auto mt-10 max-w-[64rem] space-y-6">
@@ -397,8 +551,11 @@ export function AdminPanel() {
           <GlassCard className="p-6 text-center font-sans text-sm text-berry-300">{problem}</GlassCard>
         ) : !data ? (
           <p className="text-center font-sans text-sm text-ivory/60">Loading…</p>
+        ) : step ? (
+          <SetupWizard data={data} step={step} setStep={setStep} setData={setData} reload={load} />
         ) : (
           <>
+            <EventDetails data={data} setData={setData} />
             <div className="grid gap-6 lg:grid-cols-2">
               <DrawControls
                 state={data.state}

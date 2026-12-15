@@ -172,6 +172,7 @@ export function createTableStore(connectionString: string): Store & { client: Ta
         joinCode: entity.joinCode ?? '',
         seed: entity.seed ?? '',
         secret: entity.secret ?? '',
+        event: typeof entity.event === 'string' ? entity.event : '',
         ...(entity.etag ? { etag: entity.etag } : {}),
       }
     },

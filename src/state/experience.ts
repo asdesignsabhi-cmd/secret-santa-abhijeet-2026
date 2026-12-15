@@ -267,6 +267,16 @@ export const useExperience = create<ExperienceState>()((set, get) => ({
  * and wishes live server-side. Elsewhere (`npm run dev`, previews) the visitor
  * picks a sample colleague and progress is kept in this browser.
  */
+/** Shows the organiser's newly saved event details everywhere straight away. */
+export function applySavedEvent(event: Record<string, unknown>): void {
+  const current = useExperience.getState().config
+  if (!current) return
+  const config: ConfigResponse = { ...current, event, setupDone: true }
+  applyEventConfig(config, celebration.drawOpen)
+  document.title = `${celebration.name} · ${celebration.tagline}`
+  useExperience.setState({ config })
+}
+
 export async function hydrateExperience(): Promise<void> {
   const connection = await connectAzure()
   if (connection.status === 'signin') {
@@ -369,6 +379,11 @@ export async function hydrateExperience(): Promise<void> {
     if (employee) assignment = await christmasApi.getAssignment(employee.id)
   } catch {
     // A failed restore simply starts the visitor from the beginning.
+  }
+
+  // A brand-new deployment: send the organiser straight to the setup form.
+  if (me?.admin && config && !config.setupDone && window.location.hash.replace(/^#\/?/, '') === '') {
+    window.history.replaceState(null, '', '#/admin')
   }
 
   useExperience.setState({

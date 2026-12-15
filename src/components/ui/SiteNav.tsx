@@ -31,6 +31,8 @@ const items: NavItem[] = [
 export function Logo({ onClick }: { onClick?: () => void }) {
   // Re-render once the organiser's settings (and so the event name) have loaded.
   useExperience((state) => state.hydrated && state.connection)
+  // Re-render the brand mark when the organiser renames the event.
+  useExperience((state) => state.config)
   return (
     <button
       type="button"
