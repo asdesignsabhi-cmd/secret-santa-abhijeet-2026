@@ -7,9 +7,9 @@ export interface ScheduleItem {
 }
 
 export interface Celebration {
-  /** "Acme Secret Santa 2026" — page title, landing page and invitation. */
+  /** "Secret Santa 2026" — page title, landing page and invitation. */
   name: string
-  /** "Acme" — the brand mark in the nav and on the post-office stamp. */
+  /** "Secret Santa" — the brand mark in the nav and on the post-office stamp. */
   shortName: string
   /** "Find Your Snowflake". */
   tagline: string

@@ -1,7 +1,7 @@
 {
   "event": {
-    "name": "Acme Secret Santa 2026",
-    "shortName": "Acme",
+    "name": "Secret Santa 2026",
+    "shortName": "Secret Santa",
     "tagline": "Find Your Snowflake",
     "timeZone": "Europe/London",
     "currency": "GBP",

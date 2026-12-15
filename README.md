@@ -37,8 +37,8 @@ Everything about your event lives in one file. Edit it and redeploy.
 ```jsonc
 {
   "event": {
-    "name": "Acme Secret Santa 2026",    // page title and headings
-    "shortName": "Acme",                  // logo text
+    "name": "Secret Santa 2026",         // page title and headings
+    "shortName": "Secret Santa",          // logo text
     "tagline": "Find Your Snowflake",
     "timeZone": "Europe/London",          // IANA zone; all dates and times below are in it
     "currency": "GBP",                    // ISO 4217
@@ -54,9 +54,9 @@ Everything about your event lives in one file. Edit it and redeploy.
   "messages": [{ "from": "The organisers", "message": "Merry Christmas everyone!" }],
   "auth": {
     "providers": ["microsoft", "google", "github", "invite"],
-    "allowedDomains": ["acme.com"],       // [] = anyone who can sign in
+    "allowedDomains": ["yourcompany.com"],       // [] = anyone who can sign in
     "selfRegistration": true,             // signed-in people can add themselves before the draw
-    "admins": ["you@acme.com"]            // organisers (emails, or "github:username")
+    "admins": ["you@yourcompany.com"]            // organisers (emails, or "github:username")
   },
   "azure": {
     "name": "secret-santa",               // Static Web App name

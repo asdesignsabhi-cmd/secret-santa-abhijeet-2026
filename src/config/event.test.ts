@@ -6,10 +6,10 @@ afterEach(() => applyEventConfig(null))
 describe('applyEventConfig', () => {
   it('reads organiser details and leaves undecided ones to be announced', () => {
     applyEventConfig(
-      { event: { name: 'Acme Santa', currency: 'GBP', locale: 'en-GB', timeZone: 'Europe/London', budget: 25, exchange: { date: '2026-12-23', time: '16:00', endTime: '19:00', venue: '  Atrium ' } } },
+      { event: { name: 'Office Santa', currency: 'GBP', locale: 'en-GB', timeZone: 'Europe/London', budget: 25, exchange: { date: '2026-12-23', time: '16:00', endTime: '19:00', venue: '  Atrium ' } } },
       false,
     )
-    expect(celebration).toMatchObject({ name: 'Acme Santa', shortName: 'Acme Santa', drawOpen: false })
+    expect(celebration).toMatchObject({ name: 'Office Santa', shortName: 'Office Santa', drawOpen: false })
     expect(budgetLabel()).toBe('Up to £25')
     expect(exchangeDay({ day: 'numeric', month: 'long' })).toBe('23 December')
     expect(exchangeHours()).toBe('16:00 – 19:00')
