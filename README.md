@@ -1,0 +1,130 @@
+# ❄️ Find Your Snowflake: a free Secret Santa for your office
+
+A festive, 3D Secret Santa web app any team can run for free. People sign in, join the list, write a wish, and on draw day they each "catch a snowflake" that reveals who they're buying for. Nobody, including the organiser, sees the pairings unless they choose to reveal them.
+
+- 🎄 An animated 3D Christmas village (React Three Fiber) with music, a post office and a gift workshop
+- 🔐 Sign in with **Microsoft**, **Google**, **GitHub**, or a **join code / personal invite link** (no account needed)
+- 🏢 Optionally restricted to your company's email domains
+- 🧑‍🎄 An **Organiser page** to upload a CSV/Excel list, hand out invite links, open the draw and handle late joiners
+- 🎲 A fair draw: one single gift loop, so nobody draws themselves and everybody gives exactly one gift
+- 💸 Runs on the **free tier** of Azure Static Web Apps + Azure Table Storage (pennies a year)
+
+---
+
+## Try it locally (2 minutes)
+
+You need Node.js 22.18 or newer (the scripts are plain TypeScript run by Node).
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The local server uses an in-memory database with a few sample people (`demo/sample-people.csv`) and a fake sign-in page, so you can try every role:
+
+| Sign in as | What you'll see |
+| --- | --- |
+| `organiser@example.com` | Everything, plus the **Organiser** page |
+| any other `@example.com` person | A normal participant |
+| the **join code** form | Self-registration without an account (generate a code on the Organiser page first) |
+
+Useful switches: `DEV_DRAW_OPEN=1 npm run dev` opens the draw straight away; `DEV_EMAIL=jane.doe@example.com npm run dev` skips sign-in.
+
+## Make it yours: `santa.config.json`
+
+Everything about your event lives in one file. Edit it and redeploy.
+
+```jsonc
+{
+  "event": {
+    "name": "Acme Secret Santa 2026",    // page title and headings
+    "shortName": "Acme",                  // logo text
+    "tagline": "Find Your Snowflake",
+    "timeZone": "Europe/London",          // IANA zone; all dates and times below are in it
+    "currency": "GBP",                    // ISO 4217
+    "locale": "en-GB",                    // number/date formatting
+    "budget": 25,                         // or null
+    "drawOpens": "2026-12-15T14:00",      // shown to people; you still open the draw yourself
+    "drawCloses": "2026-12-18",
+    "exchange": { "date": "2026-12-22", "time": "16:00", "endTime": "18:00",
+                  "venue": "The big meeting room", "dressCode": "Festive jumpers" },
+    "schedule": [{ "time": "16:00", "title": "Gift exchange", "detail": "Bring your gift!" }],
+    "locations": ["London", "Manchester", "Remote"]   // office suggestions at sign-up
+  },
+  "messages": [{ "from": "The organisers", "message": "Merry Christmas everyone!" }],
+  "auth": {
+    "providers": ["microsoft", "google", "github", "invite"],
+    "allowedDomains": ["acme.com"],       // [] = anyone who can sign in
+    "selfRegistration": true,             // signed-in people can add themselves before the draw
+    "admins": ["you@acme.com"]            // organisers (emails, or "github:username")
+  },
+  "azure": {
+    "name": "secret-santa",               // Static Web App name
+    "resourceGroup": "rg-secret-santa",
+    "location": "westeurope",
+    "sku": "Free",
+    "subscriptionId": "",                 // filled in on first deploy
+    "storageAccount": "",                 // generated on first deploy
+    "tenantId": ""                        // optional
+  }
+}
+```
+
+Leave out anything you don't know yet; it shows as "to be announced".
+
+## Deploy to Azure (free tier)
+
+1. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and get any Azure subscription (a [free account](https://azure.microsoft.com/free) works).
+2. Edit `santa.config.json` as above.
+3. Run:
+
+   ```bash
+   npm run deploy:azure -- --login
+   ```
+
+The script signs you in, creates the resource group, Static Web App and storage account, pushes your settings, deploys the site, and prints its URL. Run `npm run deploy:azure` again whenever you change something; your data is kept.
+
+## Sign-in providers
+
+| Provider | Setup |
+| --- | --- |
+| **Microsoft** (work or personal accounts) | Nothing. Built into Azure Static Web Apps. Use `allowedDomains` to keep it to your company. |
+| **GitHub** | Nothing. Built in. GitHub doesn't share emails, so add GitHub users through the Organiser page or invite links, and list organisers as `github:username`. |
+| **Google** | Create an OAuth client (Google Cloud Console → APIs & Services → Credentials → *Web application*). Add the redirect URI `https://<your-site>/api/auth/google/callback`, then put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in a `.env` file (see `.env.example`) and redeploy. |
+| **Invite** | Nothing. Gives you join codes and personal invite links on the Organiser page. |
+
+Remove any provider you don't want from `auth.providers`; its button disappears and its sign-in route is blocked.
+
+## Running the event (Organiser page)
+
+Sign in with an address listed in `auth.admins` and open **Organiser** in the menu.
+
+1. **Add people.** Upload a CSV or Excel sheet with a `Name` column (optional: `Email`, `Location`, `Wish`), or add them one by one. People whose sign-in email matches are recognised automatically.
+2. **Invite people without a matching account.** Copy each person's **Invite link**, or **Generate** one shared **join code** for a team chat.
+3. **Open the draw** on the day. The list locks so the loop can't change, and everyone can catch their snowflake.
+4. **Late joiners / mistakes.** You can pause and reopen the draw, unlink a wrong sign-in, and remove people until the draw opens.
+5. **Pairings stay secret.** **Reveal pairings** is behind a confirmation, for when you really need it (e.g. someone is off sick).
+
+## Privacy
+
+- Data (names, optional emails, wishes, draw results) lives only in **your** Azure storage account.
+- No analytics or third-party trackers. Fonts are bundled and the music is generated in the browser.
+- Delete the resource group when the season's over: `az group delete -n rg-secret-santa`.
+
+## Development
+
+```bash
+npm run lint      # ESLint
+npm test          # Vitest (frontend + API)
+npm run build     # type-check, build the site into dist/ and the API into dist-api/
+```
+
+- `src/`: the React + Three.js front end
+- `api/src/`: the API (one Azure Function plus a local dev server); `core.ts` holds the rules
+- `scripts/`: build and deploy scripts
+
+Contributions are welcome. Open an issue or a pull request.
+
+## License
+
+[MIT](./LICENSE). Free for any company, team or family to use.
