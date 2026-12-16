@@ -10,6 +10,7 @@
  *   who can reveal the pairings on the admin page if they choose to.
  */
 import { createSecretSantaCycle } from '../../src/data/assignments.ts'
+import type { Exclusion } from '../../src/data/assignments.ts'
 import { inviteLink, randomToken } from './auth.ts'
 import type { Principal } from './auth.ts'
 import type { Settings } from './config.ts'
@@ -67,6 +68,7 @@ export async function ensureState(store: Store): Promise<EventState> {
       seed: current?.seed || randomToken(),
       secret: current?.secret || randomToken(32),
       event: current?.event ?? '',
+      exclusions: current?.exclusions ?? '',
       ...(current?.etag ? { etag: current.etag } : {}),
     }
     if (await store.saveState(fresh)) return (await store.getState()) ?? fresh
@@ -330,9 +332,58 @@ export async function saveWish(ctx: Context, input: unknown) {
   return saved
 }
 
-/** The seeded circle. Late joiners are excluded: their draws are stored when they're spliced in. */
-export const circleFor = (participants: Participant[], seed: string) =>
-  createSecretSantaCycle(participants.filter((participant) => !participant.lateJoin).map((participant) => participant.id), seed)
+const MAX_EXCLUSIONS = 200
+
+/** The organiser's “keep apart” pairs. */
+export function exclusionsOf(state: EventState): Exclusion[] {
+  try {
+    const parsed: unknown = JSON.parse(state.exclusions || '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (pair): pair is Exclusion => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string',
+    )
+  } catch {
+    return []
+  }
+}
+
+/** The seeded circle, respecting exclusions. Late joiners are left out: their draws are stored when they're spliced in. */
+export const circleFor = (participants: Participant[], state: EventState) =>
+  createSecretSantaCycle(
+    participants.filter((participant) => !participant.lateJoin).map((participant) => participant.id),
+    state.seed,
+    exclusionsOf(state),
+  )
+
+/** Throws a friendly 400 when no circle fits the list and its exclusions. */
+function requireDrawPossible(participants: Participant[], state: EventState) {
+  if (participants.filter((participant) => !participant.lateJoin).length < 2) return
+  try {
+    circleFor(participants, state)
+  } catch (error) {
+    throw new ApiError(400, (error as Error).message)
+  }
+}
+
+/** Validates `[[idA, idB], …]` against the list: both people exist and differ; duplicates in either order are merged. */
+function readExclusions(input: unknown, all: Participant[]): Exclusion[] {
+  if (!Array.isArray(input)) throw new ApiError(400, 'Exclusions need to be a list of pairs.')
+  if (input.length > MAX_EXCLUSIONS) throw new ApiError(400, `You can keep at most ${MAX_EXCLUSIONS} pairs apart.`)
+  const names = new Map(all.map((participant) => [participant.id, participant.name]))
+  const seen = new Set<string>()
+  const pairs: Exclusion[] = []
+  for (const raw of input) {
+    const [a, b] = (Array.isArray(raw) ? raw : []).map(tidy)
+    if (!a || !b || !names.has(a) || !names.has(b)) throw new ApiError(400, 'One of those people isn’t on the list any more — refresh and try again.')
+    if (a === b) throw new ApiError(400, `${names.get(a)} can’t be kept apart from themselves.`)
+    const pair = [a, b].sort() as [string, string]
+    const key = pair.join('|')
+    if (seen.has(key)) continue
+    seen.add(key)
+    pairs.push(pair)
+  }
+  return pairs
+}
 
 export async function drawSnowflake(ctx: Context) {
   const { viewer, all } = await requireViewer(ctx)
@@ -344,7 +395,7 @@ export async function drawSnowflake(ctx: Context) {
     await ctx.store.markDrawn(drawn)
     return drawn
   }
-  const recipientId = circleFor(all, ctx.state.seed).get(viewer.id)
+  const recipientId = circleFor(all, ctx.state).get(viewer.id)
   if (!recipientId) throw new ApiError(409, 'You’re not part of this year’s draw.')
   const draw: Draw = { giverId: viewer.id, recipientId, drawnAt: new Date().toISOString() }
   if (await ctx.store.createDraw(draw)) return draw
@@ -411,7 +462,7 @@ export async function adminPairings(ctx: Context) {
  * a random giver who hasn't drawn yet (G → R) becomes G → new → R.
  */
 async function spliceLateJoiner(ctx: Context, all: Participant[], person: NewPerson): Promise<Participant> {
-  const pairs = circleFor(all, ctx.state.seed)
+  const pairs = circleFor(all, ctx.state)
   const waiting = [...pairs.keys()].sort(() => Math.random() - 0.5)
   const drawn = new Set((await ctx.store.listDraws()).map((draw) => draw.giverId))
   if (!waiting.some((giverId) => !drawn.has(giverId))) throw new ApiError(409, 'Everyone has already drawn, so there’s no place to fit someone new in.')
@@ -490,6 +541,11 @@ export async function adminRemoveParticipant(ctx: Context, input: unknown) {
   const id = participantId(input)
   if (!id || !(await ctx.store.getParticipant(id))) throw new ApiError(404, 'That person isn’t on the list.')
   await ctx.store.deleteParticipant(id)
+  const exclusions = exclusionsOf(ctx.state)
+  const kept = exclusions.filter((pair) => !pair.includes(id))
+  if (kept.length !== exclusions.length && (await ctx.store.saveState({ ...ctx.state, exclusions: JSON.stringify(kept) }))) {
+    ctx.state = (await ctx.store.getState()) ?? ctx.state
+  }
   return { removed: id }
 }
 
@@ -518,6 +574,7 @@ const stateView = (ctx: Context) => ({
   locked: ctx.state.locked,
   joinOpen: joinOpen(ctx.state),
   joinCode: ctx.state.joinCode,
+  exclusions: exclusionsOf(ctx.state),
   event: mergedEvent(ctx),
   setupDone: Boolean(ctx.state.event),
 })
@@ -569,18 +626,24 @@ export function readEventSettings(input: unknown): Record<string, unknown> {
   }
 }
 
-/** Opens or closes the draw, sets the join code and saves the event details. Opening the draw for the first time fixes the circle. */
+/** Opens or closes the draw, sets the join code, exclusions and event details. Opening the draw for the first time fixes the circle. */
 export async function adminUpdateState(ctx: Context, input: unknown) {
   const { all } = await requireAdmin(ctx)
-  const body = (input ?? {}) as { drawOpen?: unknown; joinCode?: unknown; event?: unknown }
+  const body = (input ?? {}) as { drawOpen?: unknown; joinCode?: unknown; event?: unknown; exclusions?: unknown }
   const next: EventState = { ...ctx.state }
 
   if (typeof body.drawOpen === 'boolean') {
     if (body.drawOpen && all.filter((participant) => !participant.lateJoin).length < 2) {
       throw new ApiError(400, 'Add at least two people before opening the draw.')
     }
+    if (body.drawOpen && !next.locked) requireDrawPossible(all, next)
     next.drawOpen = body.drawOpen
     if (body.drawOpen) next.locked = true
+  }
+  if (body.exclusions !== undefined) {
+    if (ctx.state.locked) throw new ApiError(409, 'The draw has started, so the circle is fixed and exclusions can’t change.')
+    next.exclusions = JSON.stringify(readExclusions(body.exclusions, all))
+    requireDrawPossible(all, next)
   }
   if (body.joinCode === 'generate') next.joinCode = generateJoinCode()
   else if (body.joinCode === '' || body.joinCode === null) next.joinCode = ''

@@ -206,6 +206,8 @@ export interface AdminState {
   locked: boolean
   joinOpen: boolean
   joinCode: string
+  /** Pairs who won't draw each other, as participant ids. */
+  exclusions: [string, string][]
   /** The event details people see (santa.config.json plus anything saved in the setup form). */
   event: Record<string, unknown>
   setupDone: boolean
@@ -236,5 +238,5 @@ export const adminApi = {
   add: (people: AdminPerson[]) => call<{ added: string[]; skipped: { name: string; reason: string }[] }>('admin/participants', { method: 'POST', body: { people } }),
   remove: (id: string) => call<{ removed: string }>('admin/participants/remove', { method: 'POST', body: { id } }),
   unlink: (id: string) => call<{ unlinked: string }>('admin/participants/unlink', { method: 'POST', body: { id } }),
-  update: (change: { drawOpen?: boolean; joinCode?: string; event?: Record<string, unknown> }) => call<AdminState>('admin/state', { method: 'POST', body: change }),
+  update: (change: { drawOpen?: boolean; joinCode?: string; event?: Record<string, unknown>; exclusions?: [string, string][] }) => call<AdminState>('admin/state', { method: 'POST', body: change }),
 }

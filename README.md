@@ -5,8 +5,9 @@ A festive, 3D Secret Santa web app any team can run for free. People sign in, jo
 - 🎄 An animated 3D Christmas village (React Three Fiber) with music, a post office and a gift workshop
 - 🔐 Sign in with **Microsoft**, **Google**, **GitHub**, or a **join code / personal invite link** (no account needed)
 - 🏢 Optionally restricted to your company's email domains
-- 🧑‍🎄 An **Organiser page** to upload a CSV/Excel list, hand out invite links, open the draw and handle late joiners
+- 🧑‍🎄 An **Organiser page** to upload a CSV/Excel list (or paste one from a spreadsheet or an email's To line), hand out invite links, open the draw and handle late joiners
 - 🎲 A fair draw: one single gift loop, so nobody draws themselves and everybody gives exactly one gift
+- 💞 **Keep apart** rules, so couples or housemates never draw each other
 - 💸 Runs on the **free tier** of Azure Static Web Apps + Azure Table Storage (pennies a year)
 
 ---
@@ -37,7 +38,7 @@ Useful switches:
 
 **The easy way:** deploy, then sign in as an organiser. On a fresh site you land on a 3-step **setup wizard**:
 1. **Your event:** company name, event name, draw dates, time zone, currency and budget, gift-exchange date, venue, dress code, and offices.
-2. **Add people:** upload a CSV/Excel sheet or type names in.
+2. **Add people:** upload a CSV/Excel sheet, paste a list, or type names in. Optionally, pick pairs to **keep apart**.
 3. **Invite & open:** copy the site link, create a join code, and open the draw when you're ready.
 
 Everything from step 1 can be changed later under **Your event → Edit details** on the Organiser page.
@@ -111,7 +112,8 @@ Remove any provider you don't want from `auth.providers`; its button disappears 
 
 Sign in with an address listed in `auth.admins` and open **Organiser** in the menu.
 
-1. **Add people.** Upload a CSV or Excel sheet with a `Name` column (optional: `Email`, `Location`, `Wish`), or add them one by one. People whose sign-in email matches are recognised automatically.
+1. **Add people.** Upload a CSV or Excel sheet with a `Name` column (optional: `Email`, `Location`, `Wish`; **Example sheet** downloads a starter), or **Paste a list**: rows copied from Excel or Google Sheets, one `Name, email` per line, or an Outlook-style `Jane Doe <jane@yourcompany.com>; …` line. You see a preview before anything is saved. People whose sign-in email matches are recognised automatically.
+   **Keep apart:** pick two names (a couple, housemates, people who already swap gifts) and neither will draw the other. If the rules leave no possible draw, the page says so. The rules are fixed once the draw opens.
 2. **Invite people without a matching account.** Copy each person's **Invite link**, or **Generate** one shared **join code** for a team chat.
 3. **Open the draw** on the day. The list locks so the loop can't change, and everyone can catch their snowflake.
 4. **Late joiners / mistakes.** You can pause and reopen the draw, unlink a wrong sign-in, and remove people until the draw opens.

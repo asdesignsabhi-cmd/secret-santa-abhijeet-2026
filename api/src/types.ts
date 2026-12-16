@@ -45,6 +45,8 @@ export interface EventState {
   secret: string
   /** The organiser's event details from the setup form (JSON), layered over santa.config.json. Empty until set up. */
   event: string
+  /** Pairs who mustn't draw each other (JSON `[idA, idB][]`), set before the draw opens. */
+  exclusions: string
   etag?: string
 }
 

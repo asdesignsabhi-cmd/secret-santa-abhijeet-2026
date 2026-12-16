@@ -252,3 +252,44 @@ describe('setup form', () => {
     await expect(adminUpdateState(await contextFor(store, email('jane.doe@example.com')), { event: { name: 'Mine now' } })).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('keeping people apart', () => {
+  const four = () => [...people(), sheet('priya', 'Priya Shah', 'priya.shah@example.com')]
+  const organiser = (store: Store) => contextFor(store, email('organiser@example.com'))
+
+  it('never pairs excluded people, and freezes the rules once the draw opens', async () => {
+    for (let round = 0; round < 15; round++) {
+      const store = createMemoryStore(four())
+      const state = await adminUpdateState(await organiser(store), { exclusions: [['jane', 'sam'], ['sam', 'jane'], ['olivia', 'priya']] })
+      expect(state.exclusions).toEqual([['jane', 'sam'], ['olivia', 'priya']])
+      await openDraw(store)
+      const givers = ['jane.doe@example.com', 'sam.lee@example.com', 'organiser@example.com', 'priya.shah@example.com']
+      const pairs = new Map<string, string>()
+      for (const giver of givers) {
+        const draw = await drawSnowflake(await contextFor(store, email(giver)))
+        pairs.set(draw.giverId, draw.recipientId)
+      }
+      expect(pairs.get('jane')).not.toBe('sam')
+      expect(pairs.get('sam')).not.toBe('jane')
+      expect(pairs.get('olivia')).not.toBe('priya')
+      expect(pairs.get('priya')).not.toBe('olivia')
+      expect(new Set(pairs.values()).size).toBe(4)
+      if (round === 0) await expect(adminUpdateState(await organiser(store), { exclusions: [] })).rejects.toMatchObject({ status: 409 })
+    }
+  })
+
+  it('refuses rules that make the draw impossible, unknown people, and drops a removed person’s rules', async () => {
+    const store = createMemoryStore(people())
+    await expect(adminUpdateState(await organiser(store), { exclusions: [['jane', 'sam']] })).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringMatching(/No draw is possible/),
+    })
+    await expect(adminUpdateState(await organiser(store), { exclusions: [['jane', 'nobody']] })).rejects.toMatchObject({ status: 400 })
+    await expect(adminUpdateState(await organiser(store), { exclusions: [['jane', 'jane']] })).rejects.toMatchObject({ status: 400 })
+
+    await adminAddParticipants(await organiser(store), { people: [{ name: 'Priya Shah' }] })
+    await adminUpdateState(await organiser(store), { exclusions: [['jane', 'priya-shah']] })
+    await adminRemoveParticipant(await organiser(store), { id: 'priya-shah' })
+    expect((await adminOverview(await organiser(store))).state.exclusions).toEqual([])
+  })
+})

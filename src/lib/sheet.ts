@@ -155,3 +155,61 @@ export function rowsToPeople(rows: string[][]): { people: SheetPerson[]; warning
   })
   return { people, warnings }
 }
+
+const EMAIL_IN = /[^\s<>"',;]+@[^\s<>"',;]+\.[^\s<>"',;]+/
+const HEADER = /^(?:full\s*)?name$|^(?:participant|employee|person)s?(?:\s*name)?$/i
+
+/** “jane.doe-2@example.com” → “Jane Doe”, for lists that only have addresses. */
+function nameFromEmail(email: string): string {
+  return email
+    .split('@')[0]
+    .split(/[._\-+]+/)
+    .map((part) => part.replace(/\d+/g, ''))
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ')
+}
+
+/**
+ * Reads a list pasted into the admin page: rows copied from Excel or Google Sheets
+ * (tab-separated, with or without a header), CSV text, one name per line, or an
+ * Outlook “To:” line like `Jane Doe <jane@example.com>; Sam Lee <sam@example.com>`.
+ */
+export function parsePastedList(text: string): { people: SheetPerson[]; warnings: string[] } {
+  const source = text.replace(/^\uFEFF/, '')
+  const outlook = !source.includes('\t') && /[;]/.test(source) && EMAIL_IN.test(source)
+  const lines = (outlook ? source.split(/[;\r\n]+/) : source.split(/\r?\n/)).filter((line) => line.trim())
+  if (!lines.length) return { people: [], warnings: [] }
+
+  const rows = lines.some((line) => line.includes('\t')) ? lines.map((line) => line.split('\t')) : outlook ? lines.map((line) => [line]) : parseCsv(lines.join('\n'))
+  if (rows[0]?.some((cell) => HEADER.test(tidy(cell)))) return rowsToPeople(rows)
+
+  const people: SheetPerson[] = []
+  const warnings: string[] = []
+  const seen = new Set<string>()
+  rows.forEach((row, index) => {
+    const cells = row.map((cell) => tidy(cell)).filter(Boolean)
+    const emailCell = cells.find((cell) => EMAIL_IN.test(cell))
+    const email = emailCell ? (EMAIL_IN.exec(emailCell)?.[0] ?? '').toLowerCase() : ''
+    // “Jane Doe <jane@example.com>” keeps the name in the same cell as the address.
+    const inline = emailCell ? tidy(emailCell.replace(EMAIL_IN, '').replace(/[<>()"']/g, '')) : ''
+    const others = cells.filter((cell) => cell !== emailCell)
+    const name = tidy(others[0] ?? '') || inline || (email ? nameFromEmail(email) : '')
+    if (!name) {
+      warnings.push(`Line ${index + 1}: couldn’t find a name.`)
+      return
+    }
+    const key = (email || name).toLowerCase()
+    if (seen.has(key)) {
+      warnings.push(`Line ${index + 1}: “${name}” appears twice — kept the first.`)
+      return
+    }
+    seen.add(key)
+    const location = others[0] ? tidy(others[1] ?? '') : ''
+    people.push({ name, ...(email ? { email } : {}), ...(location ? { location } : {}) })
+  })
+  return { people, warnings }
+}
+
+/** A starter sheet organisers can download, fill in and upload. */
+export const EXAMPLE_SHEET = 'Name,Email,Location,Wish\r\nJane Doe,jane.doe@yourcompany.com,London,Good coffee beans\r\nSam Lee,sam.lee@yourcompany.com,Remote,\r\n'

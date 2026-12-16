@@ -33,3 +33,28 @@ describe('createSecretSantaCycle', () => {
     expect(() => createSecretSantaCycle(['solo'], 'seed')).toThrow()
   })
 })
+
+describe('createSecretSantaCycle with exclusions', () => {
+  it('keeps the same circle when no exclusion is hit', () => {
+    const plain = createSecretSantaCycle(ids, 'seed')
+    const [giver, recipient] = [...plain.entries()][0]
+    const other = ids.find((id) => id !== giver && id !== recipient && plain.get(id) !== giver && plain.get(giver) !== id)!
+    expect(createSecretSantaCycle(ids, 'seed', [[giver, other]])).toEqual(plain)
+  })
+
+  it('respects many exclusions in both directions, deterministically', () => {
+    // Everyone is kept apart from both neighbours in the list — a dense set of rules.
+    const exclusions = ids.flatMap((id, index) => [[id, ids[(index + 1) % ids.length]] as const])
+    const pairs = createSecretSantaCycle(ids, 'seed', exclusions)
+    for (const [a, b] of exclusions) {
+      expect(pairs.get(a)).not.toBe(b)
+      expect(pairs.get(b)).not.toBe(a)
+    }
+    expect(new Set(pairs.values()).size).toBe(ids.length)
+    expect(createSecretSantaCycle([...ids].reverse(), 'seed', exclusions)).toEqual(pairs)
+  })
+
+  it('throws when the rules leave no possible circle', () => {
+    expect(() => createSecretSantaCycle(['a', 'b', 'c'], 'seed', [['a', 'b']])).toThrow(/No draw is possible/)
+  })
+})

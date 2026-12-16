@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, Check, Copy, Link2, Lock, PartyPopper, RefreshCw, Settings2, Trash2, Unlink, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Copy, Download, HeartHandshake, Link2, Lock, PartyPopper, RefreshCw, Settings2, Trash2, Unlink, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { ChristmasButton } from '../ui/ChristmasButton'
 import { Eyebrow } from '../ui/Eyebrow'
 import { GlassCard } from '../ui/GlassCard'
 import { cn } from '../../lib/cn'
-import { parseCsv, parseXlsx, rowsToPeople } from '../../lib/sheet'
+import { EXAMPLE_SHEET, parseCsv, parsePastedList, parseXlsx, rowsToPeople } from '../../lib/sheet'
 import { adminApi } from '../../services/azureApi'
 import type { AdminParticipant, AdminPerson, AdminState } from '../../services/azureApi'
 import { applySavedEvent, useExperience } from '../../state/experience'
@@ -131,10 +131,22 @@ function DrawControls({ state, count, onChange }: { state: AdminState; count: nu
   )
 }
 
+type Preview = { people: AdminPerson[]; warnings: string[]; source: string }
+
+function downloadExample() {
+  const url = URL.createObjectURL(new Blob([EXAMPLE_SHEET], { type: 'text/csv' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: 'secret-santa-people.csv' })
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function AddPeople({ locked, onAdded }: { locked: boolean; onAdded: () => void }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message>(null)
   const [person, setPerson] = useState<AdminPerson>({ name: '', email: '' })
+  const [pasting, setPasting] = useState(false)
+  const [pasted, setPasted] = useState('')
+  const [preview, setPreview] = useState<Preview | null>(null)
 
   const add = async (people: AdminPerson[], warnings: string[] = []) => {
     if (!people.length) {
@@ -146,15 +158,24 @@ function AddPeople({ locked, onAdded }: { locked: boolean; onAdded: () => void }
     setMessage(null)
     try {
       const { added, skipped } = await adminApi.add(people)
-      const notes = [...warnings, ...skipped.map((skip) => `${skip.name}: ${skip.reason}`)]
+      const notes = skipped.map((skip) => `${skip.name}: ${skip.reason}`)
       setMessage({ tone: skipped.length ? 'error' : 'success', text: [`Added ${added.length}.`, ...notes].join(' ') })
       setPerson({ name: '', email: '' })
+      setPreview(null)
+      setPasted('')
+      setPasting(false)
       onAdded()
     } catch (error) {
       setMessage({ tone: 'error', text: errorText(error) })
     } finally {
       setBusy(false)
     }
+  }
+
+  const show = (result: { people: AdminPerson[]; warnings: string[] }, source: string) => {
+    setMessage(null)
+    if (!result.people.length) setMessage({ tone: 'error', text: result.warnings[0] ?? 'No names found — check the list and try again.' })
+    else setPreview({ ...result, source })
   }
 
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -165,8 +186,7 @@ function AddPeople({ locked, onAdded }: { locked: boolean; onAdded: () => void }
       const rows = file.name.toLowerCase().endsWith('.csv')
         ? parseCsv(await file.text())
         : parseXlsx(new Uint8Array(await file.arrayBuffer()), (await import('fflate')).unzipSync)
-      const { people, warnings } = rowsToPeople(rows)
-      await add(people, warnings)
+      show(rowsToPeople(rows), file.name)
     } catch (error) {
       setMessage({ tone: 'error', text: errorText(error) })
     }
@@ -177,16 +197,94 @@ function AddPeople({ locked, onAdded }: { locked: boolean; onAdded: () => void }
     void add([{ name: person.name, ...(person.email?.trim() ? { email: person.email.trim() } : {}) }])
   }
 
+  if (preview) {
+    const shown = preview.people.slice(0, 50)
+    return (
+      <Section title="Check the list" aside={<p className="font-sans text-[0.78rem] text-ivory/60">from {preview.source}</p>}>
+        <p className="font-sans text-[0.86rem] text-ivory/75">
+          Found <strong className="text-snow">{preview.people.length}</strong> {preview.people.length === 1 ? 'person' : 'people'}. Nothing is saved until you add them.
+        </p>
+        <div className="-mx-2 mt-4 max-h-72 overflow-auto">
+          <table className="w-full border-separate border-spacing-x-2 font-sans text-[0.82rem] text-ivory/85">
+            <thead>
+              <tr className="text-left text-[0.66rem] uppercase tracking-label text-gold-300/80">
+                <th className="pb-2 font-medium">Name</th>
+                <th className="pb-2 font-medium">Email</th>
+                <th className="pb-2 font-medium">Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row) => (
+                <tr key={`${row.name}|${row.email ?? ''}`}>
+                  <td className="border-t border-gold-500/10 py-1.5 text-snow">{row.name}</td>
+                  <td className="max-w-[14rem] truncate border-t border-gold-500/10 py-1.5 text-ivory/60">{row.email || '—'}</td>
+                  <td className="border-t border-gold-500/10 py-1.5 text-ivory/60">{row.location || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {preview.people.length > shown.length && <p className="mt-2 font-sans text-[0.78rem] text-ivory/55">…and {preview.people.length - shown.length} more.</p>}
+        {preview.warnings.length > 0 && (
+          <ul className="mt-3 space-y-1 font-sans text-[0.78rem] text-berry-300">
+            {preview.warnings.slice(0, 8).map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-5 flex flex-wrap gap-3">
+          <ChristmasButton size="sm" disabled={busy} onClick={() => add(preview.people)}>
+            Add {preview.people.length} {preview.people.length === 1 ? 'person' : 'people'}
+          </ChristmasButton>
+          <button type="button" disabled={busy} className={smallButton} onClick={() => setPreview(null)}>
+            Cancel
+          </button>
+        </div>
+        <Status message={message} />
+      </Section>
+    )
+  }
+
   return (
     <Section title="Add people">
       <p className="font-sans text-[0.82rem] leading-relaxed text-ivory/65">
         Upload a CSV or Excel sheet with a <strong>Name</strong> column and, optionally, <strong>Email</strong>, <strong>Location</strong> and{' '}
-        <strong>Wish</strong>. People whose email matches their sign-in are recognised automatically; anyone else can use their personal invite link.
+        <strong>Wish</strong> — or paste a list straight from a spreadsheet or an email’s “To” line. People whose email matches their sign-in are recognised
+        automatically; anyone else can use their personal invite link.
       </p>
-      <label className={cn(smallButton, 'mt-4 cursor-pointer px-4 py-2 text-[0.8rem]', busy && 'pointer-events-none opacity-40')}>
-        <Upload size={14} aria-hidden="true" /> Upload sheet
-        <input type="file" accept=".csv,.xlsx" className="sr-only" onChange={upload} disabled={busy} />
-      </label>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <label className={cn(smallButton, 'cursor-pointer px-4 py-2 text-[0.8rem]', busy && 'pointer-events-none opacity-40')}>
+          <Upload size={14} aria-hidden="true" /> Upload sheet
+          <input type="file" accept=".csv,.xlsx" className="sr-only" onChange={upload} disabled={busy} />
+        </label>
+        <button type="button" aria-expanded={pasting} className={cn(smallButton, 'px-4 py-2 text-[0.8rem]')} onClick={() => setPasting(!pasting)}>
+          <ClipboardPaste size={14} aria-hidden="true" /> Paste a list
+        </button>
+        <button type="button" className={cn(smallButton, 'px-4 py-2 text-[0.8rem]')} onClick={downloadExample}>
+          <Download size={14} aria-hidden="true" /> Example sheet
+        </button>
+      </div>
+      {pasting && (
+        <form
+          className="mt-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            show(parsePastedList(pasted), 'your pasted list')
+          }}
+        >
+          <textarea
+            aria-label="Paste a list of people"
+            value={pasted}
+            onChange={(event) => setPasted(event.target.value)}
+            rows={6}
+            placeholder={'One person per line, e.g.\nJane Doe, jane.doe@yourcompany.com, London\nSam Lee\n\n…or paste rows from Excel, or an email “To” line.'}
+            className={cn(field, 'h-auto py-2.5 leading-relaxed')}
+          />
+          <button type="submit" disabled={!pasted.trim()} className={cn(smallButton, 'mt-2 px-4')}>
+            Preview
+          </button>
+        </form>
+      )}
       <form onSubmit={submit} className="mt-5 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <input required value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} placeholder="Full name" className={field} />
         <input type="email" value={person.email} onChange={(e) => setPerson({ ...person, email: e.target.value })} placeholder="Email (optional)" className={field} />
@@ -295,6 +393,99 @@ function PeopleTable({ people, state, invites, onChanged }: { people: AdminParti
         </table>
       </div>
       {people.length === 0 && <p className="mt-2 font-sans text-sm text-ivory/60">Nobody yet — upload a sheet or share a join code.</p>}
+      <Status message={message} />
+    </Section>
+  )
+}
+
+/** Pairs who mustn't draw each other (couples, housemates…). Editable until the draw opens. */
+function KeepApart({ people, state, onChange }: { people: AdminParticipant[]; state: AdminState; onChange: (state: AdminState) => void }) {
+  const [first, setFirst] = useState('')
+  const [second, setSecond] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<Message>(null)
+  const names = new Map(people.map((person) => [person.id, person.name]))
+  const sorted = people.filter((person) => !person.lateJoin)
+
+  const save = async (exclusions: [string, string][], done: string) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      onChange(await adminApi.update({ exclusions }))
+      setMessage({ tone: 'success', text: done })
+      return true
+    } catch (error) {
+      setMessage({ tone: 'error', text: errorText(error) })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const add = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!first || !second || first === second) return
+    if (await save([...state.exclusions, [first, second]], `${names.get(first)} and ${names.get(second)} won’t draw each other.`)) {
+      setFirst('')
+      setSecond('')
+    }
+  }
+
+  return (
+    <Section title="Keep apart" aside={<p className="font-sans text-[0.78rem] text-ivory/60">{state.exclusions.length} {state.exclusions.length === 1 ? 'pair' : 'pairs'}</p>}>
+      <p className="font-sans text-[0.82rem] leading-relaxed text-ivory/65">
+        Couples, housemates or people who already swap gifts? Pick two names and neither will draw the other.
+        {state.locked && ' The draw has opened, so these are fixed now.'}
+      </p>
+      {state.exclusions.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {state.exclusions.map(([a, b]) => (
+            <li key={`${a}|${b}`} className="inline-flex items-center gap-2 rounded-full bg-forest-950/55 py-1 pl-3 pr-1.5 font-sans text-[0.8rem] text-ivory ring-1 ring-inset ring-gold-500/25">
+              <HeartHandshake size={13} className="text-gold-300" aria-hidden="true" />
+              {names.get(a) ?? a} <span className="text-ivory/40">&amp;</span> {names.get(b) ?? b}
+              {!state.locked && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Let ${names.get(a) ?? a} and ${names.get(b) ?? b} draw each other again`}
+                  className="grid size-5 place-items-center rounded-full text-ivory/50 hover:bg-gold-500/15 hover:text-ivory disabled:opacity-40"
+                  onClick={() => save(state.exclusions.filter(([x, y]) => x !== a || y !== b), 'Removed.')}
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!state.locked &&
+        (sorted.length < 3 ? (
+          <p className="mt-4 font-sans text-sm text-ivory/55">Add at least three people first.</p>
+        ) : (
+          <form onSubmit={add} className="mt-5 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <select aria-label="First person" value={first} onChange={(event) => setFirst(event.target.value)} className={field}>
+              <option value="">Choose someone…</option>
+              {sorted.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Second person" value={second} onChange={(event) => setSecond(event.target.value)} className={field}>
+              <option value="">…and who they shouldn’t get</option>
+              {sorted
+                .filter((person) => person.id !== first)
+                .map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+            </select>
+            <button type="submit" disabled={busy || !first || !second || first === second} className={cn(smallButton, 'justify-center px-4')}>
+              Keep apart
+            </button>
+          </form>
+        ))}
       <Status message={message} />
     </Section>
   )
@@ -449,6 +640,7 @@ function SetupWizard({ data, step, setStep, setData, reload }: { data: Overview;
         <>
           <AddPeople locked={data.state.locked} onAdded={reload} />
           <PeopleTable people={data.participants} state={data.state} invites={data.providers.includes('invite')} onChanged={reload} />
+          <KeepApart people={data.participants} state={data.state} onChange={(state) => setData({ ...data, state })} />
           {nav(
             1,
             <ChristmasButton size="md" onClick={() => setStep(3)}>
@@ -565,6 +757,7 @@ export function AdminPanel() {
               <AddPeople locked={data.state.locked} onAdded={load} />
             </div>
             <PeopleTable people={data.participants} state={data.state} invites={data.providers.includes('invite')} onChanged={load} />
+            <KeepApart people={data.participants} state={data.state} onChange={(state) => setData({ ...data, state })} />
             <Pairings />
           </>
         )}
