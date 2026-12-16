@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa 2026 — a free, magical Secret Santa for your office</title>
+<meta name="description" content="A free, open-source Secret Santa web app for offices. A 3D Christmas village, a snow-globe draw, wishlists and an organiser dashboard. Deploy to the Azure free tier in minutes.">
+<meta property="og:title" content="Secret Santa 2026 — free &amp; open source">
+<meta property="og:description" content="A magical 3D Secret Santa for your office. Free to host, set up in minutes.">
+<meta property="og:image" content="https://asdesignsabhi-cmd.github.io/secret-santa-abhijeet-2026/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#06201a; --bg2:#0b2e25; --gold:#d9b878; --gold2:#f1dcaa; --cream:#f6ecdb; --red:#b8483f; --ink:#e9e3d6; --muted:#a9b6ae; --line:rgba(217,184,120,.25); }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:radial-gradient(1200px 700px at 50% -10%, #12443a 0%, var(--bg) 60%) fixed, var(--bg); color:var(--ink); font:16px/1.65 "DM Sans", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--gold2); }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
+  .serif { font-family:"Cormorant Garamond", Georgia, serif; }
+  .eyebrow { letter-spacing:.32em; text-transform:uppercase; font-size:12px; color:var(--gold); display:flex; gap:12px; align-items:center; justify-content:center; }
+  .eyebrow::before, .eyebrow::after { content:""; width:40px; height:1px; background:var(--line); }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:22px 0; }
+  .brand { letter-spacing:.32em; text-transform:uppercase; font-family:"Cormorant Garamond", serif; font-size:20px; color:#fff; text-decoration:none; }
+  nav .links a { color:var(--muted); text-decoration:none; font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin-left:26px; }
+  nav .links a:hover { color:var(--gold2); }
+  .hero { text-align:center; padding:56px 0 30px; }
+  h1 { font-family:"Cormorant Garamond", serif; font-weight:400; font-size:clamp(44px, 7vw, 84px); line-height:1.02; margin:18px 0 18px; color:#fff; }
+  h1 em, h2 em { color:var(--gold); }
+  .lede { max-width:640px; margin:0 auto; color:var(--muted); font-size:18px; }
+  .ctas { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin:34px 0 12px; }
+  .btn { display:inline-flex; align-items:center; gap:10px; padding:15px 28px; border-radius:999px; text-decoration:none; font-weight:600; font-size:13px; letter-spacing:.16em; text-transform:uppercase; transition:transform .2s, box-shadow .2s; }
+  .btn:hover { transform:translateY(-2px); }
+  .btn.gold { background:linear-gradient(120deg, #e8cf98, #f8ecc9 50%, #d6b26e); color:#102a22; box-shadow:0 10px 40px rgba(217,184,120,.3); }
+  .btn.ghost { border:1px solid var(--line); color:var(--cream); }
+  .small { font-size:13px; color:var(--muted); }
+  .demo { margin:42px auto 0; max-width:1000px; border-radius:22px; overflow:hidden; border:1px solid var(--line); box-shadow:0 40px 120px rgba(0,0,0,.55); background:#000; }
+  .demo video, .demo img { display:block; width:100%; height:auto; }
+  section { padding:90px 0 0; }
+  h2 { font-family:"Cormorant Garamond", serif; font-weight:400; font-size:clamp(34px, 4.6vw, 52px); text-align:center; color:#fff; margin:14px 0 12px; line-height:1.1; }
+  .sub { text-align:center; color:var(--muted); max-width:620px; margin:0 auto 44px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:18px; }
+  .card { background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); border:1px solid var(--line); border-radius:20px; padding:26px; }
+  .card h3 { font-family:"Cormorant Garamond", serif; font-weight:500; font-size:25px; margin:8px 0 6px; color:var(--cream); }
+  .card p { margin:0; color:var(--muted); font-size:15px; }
+  .icon { font-size:26px; }
+  .shots { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .shots figure { margin:0; border-radius:18px; overflow:hidden; border:1px solid var(--line); background:#000; }
+  .shots img { width:100%; display:block; }
+  .shots figcaption { padding:12px 16px; font-size:14px; color:var(--muted); background:var(--bg2); }
+  .phone { display:grid; grid-template-columns:300px 1fr; gap:48px; align-items:center; }
+  .phone img { width:100%; border-radius:34px; border:8px solid #111; box-shadow:0 30px 80px rgba(0,0,0,.5); }
+  .steps { counter-reset:s; display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:18px; }
+  .step { counter-increment:s; }
+  .step::before { content:counter(s); display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:linear-gradient(120deg, #e8cf98, #d6b26e); color:#102a22; font-weight:600; }
+  code { background:rgba(255,255,255,.07); padding:2px 7px; border-radius:6px; font-size:.9em; color:var(--gold2); }
+  details { border-bottom:1px solid var(--line); padding:18px 4px; }
+  summary { cursor:pointer; font-family:"Cormorant Garamond", serif; font-size:23px; color:var(--cream); list-style:none; }
+  summary::after { content:"+"; float:right; color:var(--gold); }
+  details[open] summary::after { content:"–"; }
+  details p { color:var(--muted); margin:10px 0 0; }
+  .faq { max-width:780px; margin:0 auto; }
+  .final { text-align:center; padding:110px 0 70px; }
+  footer { border-top:1px solid var(--line); padding:28px 0 40px; color:var(--muted); font-size:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .snow { position:fixed; inset:0; pointer-events:none; z-index:-1; }
+  @media (max-width:760px) { nav .links { display:none; } .shots, .phone { grid-template-columns:1fr; } .phone img { max-width:300px; margin:0 auto; } }
+  @media (prefers-reduced-motion:reduce) { .snow { display:none; } .btn { transition:none; } }
+</style>
+</head>
+<body>
+<canvas class="snow" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#">❄ Secret Santa</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#tour">Tour</a>
+      <a href="#start">Get started</a>
+      <a href="https://github.com/asdesignsabhi-cmd/secret-santa-abhijeet-2026">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="eyebrow">Free &amp; open source</div>
+    <h1>A Secret Santa your office<br>will actually <em>remember.</em></h1>
+    <p class="lede">Your team walks through a snowy 3D Christmas village, shakes a snow globe to draw their snowflake, and unwraps their wishlist. You get a simple dashboard. It's free to host.</p>
+    <div class="ctas">
+      <a class="btn gold" href="https://codespaces.new/asdesignsabhi-cmd/secret-santa-abhijeet-2026?quickstart=1">❄ Run it for your office</a>
+      <a class="btn ghost" href="https://github.com/asdesignsabhi-cmd/secret-santa-abhijeet-2026">View on GitHub</a>
+    </div>
+    <p class="small">MIT licensed · runs on the Azure free tier · set up in about 10 minutes</p>
+    <div class="demo">
+      <video src="assets/demo.mp4" poster="assets/landing.jpg" autoplay muted loop playsinline aria-label="Demo: entering the village, shaking the snow globe and revealing your snowflake"></video>
+    </div>
+  </header>
+
+  <section id="features">
+    <div class="eyebrow">What's inside</div>
+    <h2>Everything an office <em>Secret Santa</em> needs</h2>
+    <p class="sub">No spreadsheets, no hat full of paper, no one drawing themselves.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🏡</div><h3>A 3D Christmas village</h3><p>Snow, music and a glowing snow globe. Works on phones and laptops.</p></div>
+      <div class="card"><div class="icon">🔐</div><h3>Work sign-in</h3><p>Sign in with Microsoft, Google, GitHub or a personal invite link. You can let in only your company's email domains.</p></div>
+      <div class="card"><div class="icon">🎲</div><h3>A fair, single circle</h3><p>Everyone gives once and receives once. No one draws themselves, and late joiners slot in safely.</p></div>
+      <div class="card"><div class="icon">🤝</div><h3>Keep people apart</h3><p>Stop partners or teammates drawing each other. The draw always finds a valid match.</p></div>
+      <div class="card"><div class="icon">📋</div><h3>Paste your team list</h3><p>Paste from Excel, a CSV or an Outlook "To" line. Check the preview, then add everyone at once.</p></div>
+      <div class="card"><div class="icon">🎁</div><h3>Wishlists</h3><p>Everyone adds a wish. Their Secret Santa sees it the moment they draw.</p></div>
+      <div class="card"><div class="icon">🧭</div><h3>Setup wizard</h3><p>Three steps: your event, your people, open the draw. You can change your budget, dates and offices any time.</p></div>
+      <div class="card"><div class="icon">🤫</div><h3>Private by design</h3><p>Nobody, not even the organiser, sees who drew whom unless they choose to reveal it. Your data stays in your own Azure account.</p></div>
+    </div>
+  </section>
+
+  <section id="tour">
+    <div class="eyebrow">Take the tour</div>
+    <h2>From the village to <em>"Your snowflake is…"</em></h2>
+    <p class="sub">What your team sees on the day.</p>
+    <div class="shots">
+      <figure><img src="assets/landing.jpg" alt="Landing page with a snowy 3D village" loading="lazy"><figcaption>The welcome</figcaption></figure>
+      <figure><img src="assets/village.jpg" alt="The Christmas village with destinations" loading="lazy"><figcaption>The village: draw, wishlist, post office and celebration</figcaption></figure>
+      <figure><img src="assets/snow-globe.jpg" alt="Snow globe shuffling snowflakes" loading="lazy"><figcaption>Shake the snow globe</figcaption></figure>
+      <figure><img src="assets/reveal.jpg" alt="Card revealing your snowflake's name" loading="lazy"><figcaption>The reveal: only you can see it</figcaption></figure>
+    </div>
+    <div class="phone" style="margin-top:56px">
+      <img src="assets/mobile.jpg" alt="The village on a phone" loading="lazy">
+      <div>
+        <h2 style="text-align:left">Made for <em>phones</em> too</h2>
+        <p class="small" style="font-size:16px">Most people open the invite on their phone. The whole experience is built for touch, with a step tracker so everyone knows what's next: register, add your wish, draw your snowflake, find their gift.</p>
+        <figure style="margin:28px 0 0;border-radius:18px;overflow:hidden;border:1px solid var(--line)"><img src="assets/setup-wizard.jpg" alt="Organiser setup wizard" loading="lazy" style="border:0;border-radius:0;box-shadow:none"><figcaption style="padding:12px 16px;font-size:14px;color:var(--muted);background:var(--bg2)">And for organisers: a setup wizard</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="eyebrow">Get started</div>
+    <h2>Live for your office in <em>three steps</em></h2>
+    <p class="sub">No coding. You'll need a GitHub account and a free Azure account.</p>
+    <div class="steps">
+      <div class="card step"><h3>Open it in Codespaces</h3><p>Click <strong>Run it for your office</strong>. A ready-made workspace opens in your browser with everything installed.</p></div>
+      <div class="card step"><h3>Run one command</h3><p>Type <code>npm run deploy:azure</code>. Answer a few questions (event name, your email, company domain) and sign in to Azure.</p></div>
+      <div class="card step"><h3>Invite your team</h3><p>Open your new site, add people in the setup wizard, then open the draw.</p></div>
+    </div>
+    <p class="small" style="text-align:center;margin-top:22px">Prefer your own computer? See the <a href="https://github.com/asdesignsabhi-cmd/secret-santa-abhijeet-2026#deploy-to-azure-free-tier">deploy guide</a>.</p>
+  </section>
+
+  <section id="faq">
+    <div class="eyebrow">Questions</div>
+    <h2>Good to <em>know</em></h2>
+    <div class="faq">
+      <details><summary>Is it really free?</summary><p>Yes. The code is MIT licensed. It runs on Azure Static Web Apps (free plan) and Table Storage, which costs pennies a year for an office-sized event.</p></details>
+      <details><summary>Who can see the pairings?</summary><p>Each person sees only their own snowflake. The organiser dashboard shows who has drawn. The pairings stay hidden unless the organiser deliberately chooses to reveal them.</p></details>
+      <details><summary>What if someone joins late?</summary><p>Add them in the dashboard. They're slotted into the circle without changing anyone else's snowflake.</p></details>
+      <details><summary>Can I stop couples or teammates drawing each other?</summary><p>Yes. Add a "Keep apart" pair before you open the draw. The app checks that a valid draw still exists.</p></details>
+      <details><summary>Can I change the name, colours or budget?</summary><p>The event name, tagline, offices, budget and dates are set in the wizard. Everything else is open source, so change what you like.</p></details>
+    </div>
+  </section>
+
+  <div class="final">
+    <h2>Ready to make it <em>magical?</em></h2>
+    <div class="ctas"><a class="btn gold" href="https://codespaces.new/asdesignsabhi-cmd/secret-santa-abhijeet-2026?quickstart=1">❄ Run it for your office</a></div>
+  </div>
+
+  <footer>
+    <span>Secret Santa 2026 · MIT licence · not affiliated with any company</span>
+    <a href="https://github.com/asdesignsabhi-cmd/secret-santa-abhijeet-2026">github.com/asdesignsabhi-cmd/secret-santa-abhijeet-2026</a>
+  </footer>
+</div>
+
+<script>
+  const c = document.querySelector('.snow'), x = c.getContext('2d');
+  let w, h, flakes;
+  const size = () => { w = c.width = innerWidth; h = c.height = innerHeight; flakes = Array.from({ length: Math.min(120, w / 10) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 2 + .6, s: Math.random() * .6 + .3, d: Math.random() * 6 })); };
+  size(); addEventListener('resize', size);
+  (function tick(t) {
+    x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.55)';
+    for (const f of flakes) { f.y += f.s; f.x += Math.sin(t / 1600 + f.d) * .3; if (f.y > h) { f.y = -4; f.x = Math.random() * w; } x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill(); }
+    requestAnimationFrame(tick);
+  })(0);
+</script>
+</body>
+</html>

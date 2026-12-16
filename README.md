@@ -2,6 +2,14 @@
 
 A festive, 3D Secret Santa web app any team can run for free. People sign in, join the list, write a wish, and on draw day they each "catch a snowflake" that reveals who they're buying for. Nobody, including the organiser, sees the pairings unless they choose to reveal them.
 
+<p align="center"><img src="docs/assets/demo.gif" alt="Entering the village, shaking the snow globe and revealing your snowflake" width="600"></p>
+
+<p align="center"><a href="https://asdesignsabhi-cmd.github.io/secret-santa-abhijeet-2026/"><strong>See the project page →</strong></a></p>
+
+| The village | The reveal | Organiser setup |
+| --- | --- | --- |
+| <img src="docs/assets/village.jpg" alt="The 3D Christmas village" width="260"> | <img src="docs/assets/reveal.jpg" alt="Your snowflake reveal card" width="260"> | <img src="docs/assets/setup-wizard.jpg" alt="Organiser setup wizard" width="260"> |
+
 - 🎄 An animated 3D Christmas village (React Three Fiber) with music, a post office and a gift workshop
 - 🔐 Sign in with **Microsoft**, **Google**, **GitHub**, or a **join code / personal invite link** (no account needed)
 - 🏢 Optionally restricted to your company's email domains
