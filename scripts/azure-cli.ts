@@ -63,6 +63,17 @@ export function az(...command: string[]): string {
   }
 }
 
+/** Whether the Azure CLI already has a signed-in account. */
+export function signedIn(): boolean {
+  try {
+    az('account', 'show', '-o', 'none')
+    return true
+  } catch (error) {
+    if ((error as Error).message.startsWith('Azure CLI not found')) throw error
+    return false
+  }
+}
+
 export function signIn(): void {
   const tenant = settings.tenantId ? ['--tenant', settings.tenantId] : []
   // The scripts pick the subscription themselves, so skip az's interactive picker.

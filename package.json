@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "deploy:azure": "npm run build && node scripts/deploy-azure.ts"
+    "setup": "node scripts/setup.ts",
+    "deploy:azure": "node scripts/setup.ts --if-needed && npm run build && node scripts/deploy-azure.ts"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.1",

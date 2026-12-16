@@ -3,7 +3,7 @@
  * storage for the participant list. Everything comes from santa.config.json.
  *
  *   npm run deploy:azure                 build + deploy (creates the app on first run)
- *   npm run deploy:azure -- --login      sign in to Azure first (device code)
+ *   npm run deploy:azure -- --login      sign in to Azure first (device code; automatic when you aren't signed in)
  *
  * Google sign-in also needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the environment
  * (or a git-ignored .env file) — see the README.
@@ -11,7 +11,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { az, config, settings, signIn, storageConnection, subscription } from './azure-cli.ts'
+import { az, config, settings, signedIn, signIn, storageConnection, subscription } from './azure-cli.ts'
 
 const SWA_CLI = '@azure/static-web-apps-cli@2.1.0'
 const API_NODE_VERSION = '20'
@@ -104,7 +104,7 @@ function main() {
   for (const built of ['dist/index.html', 'dist-api/index.js']) {
     if (!existsSync(join(root, built))) throw new Error(`${built} not found — run \`npm run build\` first.`)
   }
-  if (login) signIn()
+  if (login || !signedIn()) signIn()
 
   const target = ['--name', settings.name, '--resource-group', settings.resourceGroup, '--subscription', subscription()]
   console.log(`\nPublishing to Azure Static Web Apps (${settings.sku})`)

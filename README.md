@@ -10,6 +10,8 @@ A festive, 3D Secret Santa web app any team can run for free. People sign in, jo
 - 💞 **Keep apart** rules, so couples or housemates never draw each other
 - 💸 Runs on the **free tier** of Azure Static Web Apps + Azure Table Storage (pennies a year)
 
+**Run it for your office:** follow the [10-minute deploy guide](#deploy-to-azure-free-tier). It runs in your browser, with nothing to install.
+
 ---
 
 ## Try it locally (2 minutes)
@@ -87,15 +89,34 @@ Leave out anything you don't know yet; it shows as "to be announced".
 
 ## Deploy to Azure (free tier)
 
-1. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and get any Azure subscription (a [free account](https://azure.microsoft.com/free) works).
-2. Edit `santa.config.json` as above.
-3. Run:
+You need a free [GitHub account](https://github.com/signup) and an Azure subscription (a [free Azure account](https://azure.microsoft.com/free) works). Hosting fits in Azure's free tier; storage costs pennies a year.
+
+### The easy way: in your browser, nothing to install (about 10 minutes)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/asdesignsabhi-cmd/secret-santa-abhijeet-2026?quickstart=1)
+
+1. Click **Open in GitHub Codespaces** above, then **Create codespace**. A code editor opens in your browser with everything already installed. Wait until the terminal at the bottom says it has finished installing (a minute or two).
+2. In that terminal, type this and press Enter:
 
    ```bash
-   npm run deploy:azure -- --login
+   npm run deploy:azure
    ```
 
-The script signs you in, creates the resource group, Static Web App and storage account, pushes your settings, deploys the site, and prints its URL. Run `npm run deploy:azure` again whenever you change something; your data is kept.
+3. **Answer a few questions:** the event name, your email (you'll be the organiser), your company's email domain, sign-in options and the nearest Azure region. Press Enter to accept a suggestion.
+4. **Sign in to Azure** when asked: open the link shown, enter the code, and sign in with the account that has your Azure subscription.
+5. After a few minutes you'll see **✓ Deployed** and your site's address. Open it, sign in with the email you gave in step 3, and the **setup wizard** walks you through dates, budget, venue and adding people.
+
+To change something later, open the codespace again (github.com/codespaces) and run `npm run deploy:azure` again. Your people, wishes and draws are kept. Codespaces' free monthly hours easily cover this; stop the codespace when you're done.
+
+> Want your settings saved in your own GitHub copy? Click **Use this template** (or **Fork**) at the top of the repo page first, then open the codespace from your copy (**Code → Codespaces**).
+
+### From your own computer
+
+1. Install [Node.js](https://nodejs.org) 22.18 or newer and the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli).
+2. Download this repo and run `npm install`.
+3. Run `npm run deploy:azure`. It asks the same questions (or run `npm run setup` any time to change the answers), signs you in to Azure if needed, creates the resource group, Static Web App and storage account, deploys the site and prints its URL.
+
+Prefer editing files? Everything the questions ask lives in `santa.config.json` (see above). Use `npm run deploy:azure -- --login` to switch Azure accounts.
 
 ## Sign-in providers
 
